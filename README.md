@@ -1,101 +1,75 @@
-# Acceso Remoto · MVP v0.1
+# Acceso Remoto
 
-Plataforma de acceso remoto multiempresa con planes por número de equipos.
+Plataforma de acceso remoto para negocios, al estilo AnyDesk, con planes por número de equipos.
 
 ```
 acceso-remoto/
-├── server/   API multiempresa + señalización WebRTC + consola web (Node.js)
-└── agent/    Agente que se instala en el equipo a controlar (Electron, Windows)
+├── server/    API multiempresa, señalización WebRTC y consola web (Node.js + Postgres)
+├── app/       App de escritorio: controlar y ser controlado (Electron)
+├── render.yaml                      Despliegue gratuito del servidor en Render
+└── .github/workflows/build-app.yml  Construye el instalador de Windows en GitHub
 ```
 
-## Qué hace hoy
+## Cómo funciona
 
-- Registro de negocios (empresa + administrador) e ingreso a la consola web.
-- **Planes**: Básico (1 equipo), Negocio (5) y Multisede (20). El límite se valida en el servidor.
-- Agregar equipo: la consola genera un **código de instalación** de un solo uso (30 min) y el agente lo usa para vincularse.
-- Cada equipo tiene un **ID de 9 dígitos** y una **clave de acceso** propia.
-- Control remoto desde el navegador: video de la pantalla + mouse, teclado y rueda.
-- Seguridad:
-  - Las claves se guardan con hash scrypt.
-  - Bloqueo de 5 minutos tras 5 claves erradas.
-  - Cada empresa solo ve y controla sus propios equipos.
-  - Aprobación local opcional (alguien en el equipo acepta o rechaza).
-  - Aviso rojo visible durante la sesión, con botón Terminar.
-  - El token del agente se guarda cifrado con DPAPI.
-- Auditoría de eventos e historial de sesiones (en los planes Negocio y Multisede).
+- **Cuenta de negocio**: se crea en la consola web y empieza en el plan Básico.
+- **Planes**:
 
-## 1. Servidor (gratis y siempre encendido)
+  | Plan | Equipos | Archivos | Historial |
+  |---|---|---|---|
+  | Básico | 1 | No | No |
+  | Negocio | 5 | Sí | Sí |
+  | Multisede | 20 | Sí | Sí |
 
-Arquitectura sin costo:
+  El servidor hace cumplir los límites.
+- **App**: se ingresa con la cuenta. Tiene dos lados:
+  - **Este equipo**: lo activas y recibe un ID de 9 dígitos con su clave. Queda en la bandeja y arranca con Windows.
+  - **Conectar a otro equipo**: escribes el ID y la clave, y se abre una ventana de control.
+- **Durante la sesión**:
+  - Pantalla, mouse, teclado y rueda.
+  - Portapapeles de texto compartido.
+  - Archivos en ambos sentidos: botón o arrastrar. Se guardan en `Descargas\Acceso Remoto`.
+- **Seguridad**:
+  - Claves con hash scrypt.
+  - Bloqueo tras 5 claves erradas.
+  - Cada empresa solo ve sus equipos.
+  - Aprobación local opcional.
+  - Aviso rojo visible durante toda la sesión.
+  - Tokens cifrados con DPAPI.
+  - Video y archivos viajan cifrados de punto a punto (WebRTC), sin pasar por el servidor.
 
-| Pieza | Servicio gratuito | Para qué |
-|---|---|---|
-| Servidor | Render (plan Free) | API, consola web y señalización |
-| Base de datos | Postgres (Supabase o Neon, plan Free) | Empresas, equipos, sesiones |
-| Mantener despierto | UptimeRobot (plan Free) | Llama a `/health` cada 5 min |
+## Servidor (gratis y siempre encendido)
 
-Cómo se evita que se apague:
+| Pieza | Servicio gratuito |
+|---|---|
+| Servidor | Render (plan Free), con `render.yaml` |
+| Base de datos | Neon Postgres (plan Free) |
+| Mantener despierto | UptimeRobot → `/health` cada 5 min |
 
-- Render apaga el plan gratis tras 15 min sin tráfico. UptimeRobot consulta `/health` cada 5 minutos.
-- Además, la app y el visor envían un latido (`ping`) cada 4 minutos.
-- `/health` hace una consulta a la base, así la base también registra actividad.
-- Si Render reinicia el servidor, la app se reconecta sola. Los datos no se pierden porque están en Postgres.
+La app y los equipos también envían un latido cada 4 minutos. Si Render reinicia, todo se reconecta solo.
 
-Variables de entorno (Render las pide al crear el servicio con `render.yaml`):
+Variables en Render:
 
 | Variable | Valor |
 |---|---|
-| `DATABASE_URL` | Cadena de conexión de Postgres (en Supabase: *Session pooler*) |
-| `JWT_SECRET` | Render la genera sola |
-| `TURN_URL`, `TURN_USER`, `TURN_PASS` | Opcional, para redes muy cerradas |
-| `DEMO_PLAN_SWITCH=false` | Desactiva el cambio de plan gratis (cuando haya pasarela) |
+| `DATABASE_URL` | Cadena de conexión de Neon |
+| `JWT_SECRET` | La genera Render |
+| `TURN_URL` / `TURN_USER` / `TURN_PASS` | Opcionales, para redes muy cerradas |
 
-Para desarrollo local con un Postgres propio:
+Pruebas: `cd server && TEST_DATABASE_URL=postgres://... npm test` (borra y recrea esa base).
 
-```bash
-cd server
-npm install
-set DATABASE_URL=postgres://usuario:clave@localhost:5432/acceso
-set DATABASE_SSL=false
-npm start
-```
+## App de escritorio
 
-Para las pruebas automáticas: `TEST_DATABASE_URL=... npm test` (borra y recrea esa base).
+**Instalador**: GitHub lo construye solo cada vez que cambia `app/`. Se descarga desde **Releases** del repositorio: `AccesoRemoto-x.y.z-win-x64.exe`.
 
-## 2. Instalar el agente en el equipo a controlar
+**Desarrollo**: `cd app && npm install && npm start`.
 
-```bash
-cd agent
-npm install
-npm start          # modo desarrollo
-npm run dist       # crea el instalador .exe en agent/dist/
-```
+Raspberry Pi OS 64 (`npm run dist:linux-arm64`) está configurado, pero todavía no se ha probado.
 
-En el agente, completa estos datos:
+## Pendiente
 
-- **Dirección del servidor**
-- **Código de instalación**
-- **Nombre del equipo**
-- **Clave de acceso**
-
-Desde ese momento el agente queda en la bandeja del sistema y arranca con Windows.
-
-## 3. Conectarse
-
-En la consola, el equipo aparece **En línea**. Pulsa **Conectar** e ingresa la clave de acceso.
-
-## Limitaciones conocidas (siguiente fase)
-
-- **Windows sin permisos de administrador**: el agente no controla las ventanas de UAC ni la pantalla de inicio de sesión. Para eso hace falta un servicio de Windows.
-- **Solo la pantalla principal**: todavía no se puede elegir monitor.
-- **Teclado**: se envían las teclas físicas, así que ambos equipos deben usar la misma distribución de teclado (por ejemplo, Español Latinoamérica).
-- **Pendiente de implementar**:
-  - Varios usuarios por empresa.
-  - Transferencia de archivos.
-  - Portapapeles compartido.
-  - Pasarela de pago (Culqi, Niubiz o Mercado Pago) con webhooks.
-  - Facturación electrónica.
-- **Producción**:
-  - Redis para tener varios servidores de señalización.
-  - Servidor TURN propio para redes muy cerradas.
-  - Firma de código del instalador para que los antivirus no lo bloqueen.
+- Varios monitores.
+- Servicio de Windows para controlar las ventanas de UAC y la pantalla de inicio de sesión.
+- Android e iOS.
+- Pasarela de pago (Culqi / Niubiz / Mercado Pago) y facturación electrónica.
+- Firma de código del instalador. Sin ella, Windows SmartScreen muestra un aviso al instalar.

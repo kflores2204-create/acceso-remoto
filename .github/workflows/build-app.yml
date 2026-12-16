@@ -1,0 +1,53 @@
+# Construye el instalador de Windows de la app en la nube de GitHub y lo publica como Release.
+# Se ejecuta al subir cambios en app/ o a mano desde la pestaña Actions ("Run workflow").
+name: Instalador de la app
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/build-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Construir instalador (.exe)
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Leer versión
+        id: ver
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccesoRemoto-windows
+          path: app/dist/*.exe
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Acceso Remoto v${{ steps.ver.outputs.version }}
+          body: Instalador para Windows generado automáticamente.
+          files: app/dist/*.exe
+          make_latest: true

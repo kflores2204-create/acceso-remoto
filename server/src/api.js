@@ -171,6 +171,20 @@ router.post('/plan', requireUser, requireAdmin, h(async (req, res) => {
 
 // ---------- Agente / app ----------
 
+async function createDevice(companyId, name, accessKey, os, ip, userId = null) {
+  let deviceCode;
+  do { deviceCode = sec.newDeviceCode(); }
+  while (await get('SELECT 1 FROM devices WHERE device_code = ?', [deviceCode]));
+  const deviceId = sec.newId();
+  const agentToken = sec.newAgentToken();
+  await run(`INSERT INTO devices (id, company_id, name, device_code, access_key_hash, agent_token_hash, os)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`, [deviceId, companyId, name, deviceCode,
+    sec.hashSecret(accessKey), sec.sha256(agentToken), cleanName(os, 40) || null]);
+  audit({ companyId, userId, deviceId, action: 'device.enrolled', detail: { name }, ip });
+  const company = await get('SELECT name FROM companies WHERE id = ?', [companyId]);
+  return { deviceId, deviceCode, agentToken, companyName: company.name };
+}
+
 router.post('/agent/enroll', h(async (req, res) => {
   const { code, name, accessKey, os } = req.body || {};
   const ip = clientIp(req);
@@ -193,17 +207,25 @@ router.post('/agent/enroll', h(async (req, res) => {
   const claimed = await run('UPDATE enroll_codes SET used = true WHERE code = ? AND used = false', [enroll.code]);
   if (claimed.rowCount !== 1) return res.status(400).json({ error: 'Ese código ya fue usado.' });
 
-  let deviceCode;
-  do { deviceCode = sec.newDeviceCode(); }
-  while (await get('SELECT 1 FROM devices WHERE device_code = ?', [deviceCode]));
-  const deviceId = sec.newId();
-  const agentToken = sec.newAgentToken();
-  await run(`INSERT INTO devices (id, company_id, name, device_code, access_key_hash, agent_token_hash, os)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`, [deviceId, enroll.company_id, devName, deviceCode,
-    sec.hashSecret(accessKey), sec.sha256(agentToken), cleanName(os, 40) || null]);
-  audit({ companyId: enroll.company_id, deviceId, action: 'device.enrolled', detail: { name: devName }, ip });
-  const company = await get('SELECT name FROM companies WHERE id = ?', [enroll.company_id]);
-  res.status(201).json({ deviceId, deviceCode, agentToken, companyName: company.name });
+  const created = await createDevice(enroll.company_id, devName, accessKey, os, ip);
+  res.status(201).json(created);
+}));
+
+// La app de escritorio registra el equipo donde está instalada usando la sesión del usuario (sin código).
+router.post('/devices/self-enroll', requireUser, h(async (req, res) => {
+  const { name, accessKey, os } = req.body || {};
+  const devName = cleanName(name);
+  if (!devName) return res.status(400).json({ error: 'Ponle un nombre al equipo.' });
+  if (typeof accessKey !== 'string' || accessKey.length < 8) {
+    return res.status(400).json({ error: 'La clave de acceso debe tener al menos 8 caracteres.' });
+  }
+  const plan = await planOf(req.user.company_id);
+  if (await deviceCount(req.user.company_id) >= plan.max_devices) {
+    return res.status(402).json({
+      error: `Tu plan ${plan.name} permite ${plan.max_devices} equipo(s). Quita uno o mejora tu plan.`, code: 'PLAN_LIMIT'
+    });
+  }
+  res.status(201).json(await createDevice(req.user.company_id, devName, accessKey, os, clientIp(req), req.user.id));
 }));
 
 // El agente cambia su clave de acceso localmente (requiere su token).

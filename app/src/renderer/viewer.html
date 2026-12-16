@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src ws: wss: http: https:; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>Acceso Remoto · Sesión</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="viewer">
+  <div class="vbar">
+    <strong id="devName">Conectando…</strong>
+    <span id="status" class="muted"></span>
+    <span class="spacer"></span>
+    <button class="secondary hidden" id="sendBtn" title="Enviar archivos al equipo remoto">Enviar archivos</button>
+    <input type="file" id="filePick" multiple class="hidden">
+    <button class="secondary" id="recvBtn" title="Abrir la carpeta donde se guardan los archivos recibidos">Recibidos</button>
+    <button class="secondary" id="fullBtn">Pantalla completa</button>
+    <button class="danger" id="endBtn">Terminar</button>
+  </div>
+  <div class="vstage" id="stage">
+    <video id="screen" autoplay playsinline muted tabindex="0"></video>
+    <div class="vmsg" id="msgLayer">
+      <div class="card"><h3 id="msgTitle">Conectando…</h3><p class="muted" id="msgText">Contactando al servidor.</p></div>
+    </div>
+    <div class="xfer" id="xfer"></div>
+  </div>
+  <script src="shared/transfer.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

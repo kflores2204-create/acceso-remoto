@@ -9,6 +9,10 @@ services:
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /health
+    # Solo se vuelve a desplegar cuando cambia el servidor (no la app de escritorio).
+    buildFilter:
+      paths:
+        - server/**
     envVars:
       - key: NODE_ENV
         value: production

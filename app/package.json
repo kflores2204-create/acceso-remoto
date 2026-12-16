@@ -1,0 +1,30 @@
+{
+  "name": "acceso-remoto",
+  "productName": "Acceso Remoto",
+  "version": "0.3.0",
+  "description": "Acceso remoto para negocios: controla y deja controlar equipos con ID y clave",
+  "author": "Kevin",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:linux-arm64": "electron-builder --linux AppImage deb --arm64 --publish never"
+  },
+  "dependencies": {
+    "@nut-tree-fork/nut-js": "^4.2.6"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "pe.accesoremoto.app",
+    "productName": "Acceso Remoto",
+    "artifactName": "AccesoRemoto-${version}-${os}-${arch}.${ext}",
+    "files": ["src/**/*", "assets/**/*", "package.json"],
+    "asarUnpack": ["node_modules/@nut-tree-fork/**"],
+    "win": { "target": "nsis", "icon": "assets/icon.png" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "shortcutName": "Acceso Remoto" },
+    "linux": { "category": "Network", "icon": "assets/icon.png", "maintainer": "Kevin" }
+  }
+}

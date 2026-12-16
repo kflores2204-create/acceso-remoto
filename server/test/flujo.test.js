@@ -71,11 +71,15 @@ function openWs() {
   const hist0 = await call('GET', '/api/sessions', null, T);
   check(hist0.status === 402, 'historial bloqueado en plan Básico');
 
+  const self1 = await call('POST', '/api/devices/self-enroll', { name: 'Laptop', accessKey: 'clave-laptop' }, T);
+  check(self1.status === 402, 'auto-registro respeta el límite del plan');
   const up = await call('POST', '/api/plan', { planId: 'negocio' }, T);
   check(up.status === 200, 'cambio a plan Negocio');
   const code2 = await call('POST', '/api/devices/enroll-code', null, T);
   check(code2.status === 200, 'plan Negocio permite agregar otro equipo');
   const enr2 = await call('POST', '/api/agent/enroll', { code: code2.body.code, name: 'Caja 2', accessKey: 'clave-caja-2' });
+  const self2 = await call('POST', '/api/devices/self-enroll', { name: 'Laptop', accessKey: 'clave-laptop', os: 'Windows' }, T);
+  check(self2.status === 201 && /^\d{3} \d{3} \d{3}$/.test(self2.body.deviceCode), 'la app registra su equipo con la sesión del usuario');
   const down = await call('POST', '/api/plan', { planId: 'basico' }, T);
   check(down.status === 409, 'no deja bajar de plan con más equipos que el límite');
 
@@ -119,6 +123,7 @@ function openWs() {
   const pend = await viewer.next('session-pending');
   const req = await agentOk.next('session-request');
   check(req.sessionId === pend.sessionId && req.from === 'admin@demo.pe', 'agente recibe solicitud con el usuario');
+  check(req.features && req.features.fileTransfer === true, 'plan Negocio habilita archivos en la sesión');
 
   viewer.sendJ({ t: 'signal', sessionId: pend.sessionId, data: { early: true } });
   agentOk.sendJ({ t: 'session-accept', sessionId: req.sessionId });

@@ -95,15 +95,17 @@ async function handle(ws, msg, helloTimer) {
     const agentWs = presence.agents.get(dev.id);
     if (!agentWs) return send(ws, { t: 'connect-error', message: 'El equipo está desconectado.' });
 
+    const plan = await get('SELECT p.* FROM plans p JOIN companies c ON c.plan_id = p.id WHERE c.id = ?', [dev.company_id]);
+    const features = { fileTransfer: !!plan?.file_transfer, clipboard: true };
     const sessionId = sec.newId();
     sessions.set(sessionId, {
       id: sessionId, deviceId: dev.id, companyId: dev.company_id, userId: ws.userId,
-      viewer: ws, agent: agentWs, state: 'pending'
+      viewer: ws, agent: agentWs, state: 'pending', features
     });
     run('INSERT INTO sessions (id, company_id, device_id, user_id, ip, status) VALUES (?, ?, ?, ?, ?, ?)',
       [sessionId, dev.company_id, dev.id, ws.userId, ws.ip, 'pending']).catch(() => {});
     audit({ companyId: dev.company_id, userId: ws.userId, deviceId: dev.id, action: 'session.requested', ip: ws.ip });
-    send(agentWs, { t: 'session-request', sessionId, from: ws.userEmail, requireApproval: dev.require_approval });
+    send(agentWs, { t: 'session-request', sessionId, from: ws.userEmail, requireApproval: dev.require_approval, features });
     return send(ws, { t: 'session-pending', sessionId, deviceId: dev.id, deviceName: dev.name, requireApproval: dev.require_approval });
   }
 
@@ -115,7 +117,7 @@ async function handle(ws, msg, helloTimer) {
     s.state = 'active';
     run("UPDATE sessions SET status = 'active' WHERE id = ?", [s.id]).catch(() => {});
     audit({ companyId: s.companyId, userId: s.userId, deviceId: s.deviceId, action: 'session.started', ip: s.viewer.ip });
-    return send(s.viewer, { t: 'session-accepted', sessionId: s.id });
+    return send(s.viewer, { t: 'session-accepted', sessionId: s.id, features: s.features });
   }
   if (msg.t === 'session-reject' && ws === s.agent) return endSession(s.id, 'rejected', 'agent');
 
