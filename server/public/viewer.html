@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso Remoto · Sesión</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="viewer">
+  <div class="vbar">
+    <strong id="devName">Conectando…</strong>
+    <span id="status" class="muted"></span>
+    <span class="spacer"></span>
+    <button class="secondary" id="fullscreen">Pantalla completa</button>
+    <button class="danger" id="endBtn">Terminar</button>
+  </div>
+  <div class="vstage" id="stage">
+    <video id="screen" autoplay playsinline muted tabindex="0"></video>
+    <div class="vmsg" id="msgLayer">
+      <div class="card">
+        <form id="keyForm">
+          <h2 id="msgTitle">Clave de acceso del equipo</h2>
+          <p class="muted" id="msgText">Ingresa la clave que se configuró al instalar el agente.</p>
+          <div id="keyFields">
+            <input id="accessKey" type="password" autocomplete="off" required minlength="8">
+            <div class="error" id="keyError"></div>
+            <button type="submit" style="margin-top:8px">Conectar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script src="viewer.js"></script>
+</body>
+</html>

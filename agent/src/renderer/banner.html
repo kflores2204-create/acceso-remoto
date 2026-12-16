@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: #b42318; color: #fff; display: flex; align-items: center;
+           gap: 10px; padding: 0 12px; -webkit-app-region: drag; user-select: none; box-sizing: border-box; }
+    .txt { flex: 1; font-size: 13px; line-height: 1.3; overflow: hidden; }
+    .txt strong { display: block; }
+    button { -webkit-app-region: no-drag; background: #fff; color: #b42318; border: 0; border-radius: 6px; padding: 7px 10px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="txt"><strong>Sesión remota activa</strong><span id="from"></span></div>
+  <button id="end">Terminar</button>
+  <script src="banner.js"></script>
+</body>
+</html>

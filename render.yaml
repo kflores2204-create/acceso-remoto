@@ -1,0 +1,20 @@
+# Despliegue en Render (plan gratuito). Render lee este archivo al crear el servicio desde GitHub.
+services:
+  - type: web
+    name: acceso-remoto
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
